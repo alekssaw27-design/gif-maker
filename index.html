@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Создать GIF онлайн — конструктор анимации</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Верхняя панель -->
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="logo">
+                <span class="logo-icon">GIF</span>
+                <span class="logo-text">конструктор</span>
+            </div>
+            <div class="topbar-actions">
+                <button id="themeBtn" class="btn btn-green btn-outline btn-icon" title="Сменить тему">
+                    🌙
+                </button>
+
+                <label for="fileInput" class="btn btn-green" id="chooseBtn">
+                    📁 Загрузить картинки
+                </label>
+                <input type="file" id="fileInput" accept="image/*" multiple hidden>
+
+                <button id="pasteBtn" class="btn btn-green btn-outline" title="Вставить из буфера (Ctrl+V)">
+                    📋 Вставить скриншот
+                </button>
+
+                <button id="saveBtn" class="btn btn-green btn-outline" disabled>
+                    ⬇ Скачать GIF
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Рабочая область -->
+    <main class="workspace">
+        <div class="preview-area" id="dropZone">
+            <div id="previewContainer" class="preview-container">
+                <div class="preview-placeholder">
+                    <div class="ph-icon">🖼</div>
+                    <p>Перетащите картинки сюда или нажмите «Загрузить картинки»</p>
+                    <p class="ph-hint">
+                        Вставка скриншота: <kbd>Ctrl</kbd>+<kbd>V</kbd> · можно копировать картинку из браузера и вставлять
+                    </p>
+                </div>
+            </div>
+            <div class="preview-toolbar">
+                <button id="lightboxBtn" class="btn btn-icon" title="Развернуть">⛶</button>
+                <button id="fsBtn" class="btn btn-icon" title="Во весь экран">🖥</button>
+            </div>
+            <div id="progressWrap" class="progress-wrap hidden">
+                <div class="progress-bar">
+                    <div id="progressFill" class="progress-fill"></div>
+                </div>
+                <span id="progressText">Кодирование… 0%</span>
+            </div>
+        </div>
+
+        <!-- Настройки -->
+        <aside class="settings">
+            <h3 class="settings-title">Настройки</h3>
+
+            <div class="setting-row">
+                <label for="widthInput">Ширина</label>
+                <input type="range" id="widthInput" min="64" max="1280" step="16" value="480">
+                <input type="number" id="widthNum" min="64" max="1280" value="480" class="num-input">
+            </div>
+
+            <div class="setting-row">
+                <label for="heightInput">Высота</label>
+                <input type="range" id="heightInput" min="64" max="1280" step="16" value="360" disabled>
+                <input type="number" id="heightNum" min="64" max="1280" value="360" class="num-input" disabled>
+            </div>
+
+            <div class="setting-row checkbox-row">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="proportional" checked>
+                    <span>Пропорции</span>
+                </label>
+                <button id="resetBtn" class="btn btn-small btn-ghost">Сбросить всё</button>
+            </div>
+
+            <div class="setting-group">
+                <label>Позиционирование</label>
+                <div class="radio-col">
+                    <label class="radio">
+                        <input type="radio" name="fitMode" value="contain" checked>
+                        <span>По центру</span>
+                    </label>
+                    <label class="radio">
+                        <input type="radio" name="fitMode" value="cover">
+                        <span>Растянуть</span>
+                    </label>
+                    <label class="radio">
+                        <input type="radio" name="fitMode" value="none">
+                        <span>Не позиционировать</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <label for="fpsInput">Скорость</label>
+                <input type="range" id="fpsInput" min="1" max="60" value="2">
+                <input type="number" id="fpsNum" min="1" max="60" value="2" class="num-input">
+            </div>
+
+            <div class="setting-row">
+                <label for="bgColor">Цвет фона</label>
+                <input type="color" id="bgColor" value="#ffffff">
+            </div>
+
+            <div class="setting-row checkbox-row">
+                <label class="checkbox-label" title="Кадры с этим цветом станут прозрачными">
+                    <input type="checkbox" id="transparent">
+                    <span>Прозрачный фон</span>
+                </label>
+                <input type="color" id="transparentColor" value="#ffffff" title="Какой цвет делать прозрачным">
+            </div>
+
+            <div class="info-row">
+                <span id="countInfo">Кадров: 0</span>
+                <span id="sizeInfo">—</span>
+            </div>
+
+            <button id="clearBtn" class="btn btn-small btn-ghost btn-block">🗑 Очистить всё</button>
+        </aside>
+    </main>
+
+    <!-- Нижняя панель кадров -->
+    <section class="timeline-bar">
+        <div class="timeline-inner">
+            <div class="timeline-label">
+                Кадры <span class="timeline-hint">(перетащите, чтобы изменить порядок)</span>
+            </div>
+            <div id="frameStrip" class="frame-strip"></div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>Всё работает в браузере — файлы никуда не отправляются.</p>
+    </footer>
+
+    <!-- Лайтбокс -->
+    <div id="lightbox" class="lightbox hidden" aria-hidden="true">
+        <button id="lightboxClose" class="lightbox-close" title="Закрыть (Esc)">✕</button>
+        <div class="lightbox-content">
+            <div id="lightboxImage" class="lightbox-image"></div>
+            <div class="lightbox-hint">Колесо мыши — масштаб · Esc — закрыть</div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
