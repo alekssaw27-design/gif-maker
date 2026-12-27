@@ -44,6 +44,7 @@ const lightboxBtn      = document.getElementById('lightboxBtn');
 const fsBtn            = document.getElementById('fsBtn');
 const lightbox         = document.getElementById('lightbox');
 const lightboxClose    = document.getElementById('lightboxClose');
+const lightboxImage    = document.getElementById('lightboxImage');
 
 /* ============================================================
    0. ТЕМА (light/dark) + шахматный фон для прозрачности
@@ -60,7 +61,6 @@ function applyTheme(dark) {
     }
 }
 
-// Восстановить тему из localStorage
 const savedTheme = localStorage.getItem('gifmaker-theme');
 applyTheme(savedTheme === 'dark');
 
@@ -428,20 +428,35 @@ async function renderGifPreview() {
     previewContainer.innerHTML = '<div class="preview-spinner">Генерация предпросмотра…</div>';
 
     try {
-        const targetW = parseInt(widthInput.value, 10);
         const first = state.images[0];
+
+        const targetW = parseInt(widthInput.value, 10);
         const targetH = proportional.checked
             ? Math.round(targetW * (first.height / first.width))
             : parseInt(heightInput.value, 10);
+
+        // Реальный размер поля
+        const box = previewContainer.getBoundingClientRect();
+        const boxW = Math.max(1, Math.floor(box.width - 16));
+        const boxH = Math.max(1, Math.floor(box.height - 16));
+
+        // Ограничиваем только то, что НЕ влезает в поле.
+        // Всё, что меньше — оставляем как есть (маленькие GIF видны маленькими).
+        const fit = Math.min(1, boxW / targetW, boxH / targetH);
+        const dispW = Math.max(1, Math.round(targetW * fit));
+        const dispH = Math.max(1, Math.round(targetH * fit));
+
         const mode = document.querySelector('input[name="fitMode"]:checked').value;
         const fps = parseInt(fpsInput.value, 10);
         const delay = Math.max(2, Math.round(100 / fps));
 
-        const prevW = Math.min(targetW, 480);
-        const prevH = Math.max(1, Math.round(prevW * (targetH / targetW)));
+        // Кодируем превью в размере, пригодном для показа
+        // (не меньше 64, но и не больше дисплейного)
+        const encW = Math.max(64, dispW);
+        const encH = Math.max(64, dispH);
 
         const blob = await encodeGifBlob(
-            state.images, prevW, prevH, mode, bgColor.value, delay
+            state.images, encW, encH, mode, bgColor.value, delay
         );
 
         if (token !== state.previewToken) return;
@@ -453,7 +468,11 @@ async function renderGifPreview() {
         const im = document.createElement('img');
         im.src = state.previewUrl;
         im.alt = 'GIF preview';
+        // Ключевое: размер отображения = дисплейному размеру
+        im.style.width = dispW + 'px';
+        im.style.height = dispH + 'px';
         previewContainer.appendChild(im);
+
         sizeInfo.textContent = `${targetW}×${targetH}`;
 
         if (!lightbox.classList.contains('hidden')) refreshLightboxImage();
@@ -503,7 +522,7 @@ widthInput.addEventListener('input', () => {
 
 widthNum.addEventListener('change', () => {
     let v = parseInt(widthNum.value, 10);
-    if (isNaN(v)) v = 480;
+    if (isNaN(v)) v = 640;
     v = Math.max(64, Math.min(1280, v));
     widthInput.value = v;
     widthNum.value = v;
@@ -553,8 +572,8 @@ document.querySelectorAll('input[name="fitMode"]').forEach(r =>
 );
 
 resetBtn.addEventListener('click', () => {
-    widthInput.value = 480;
-    widthNum.value = 480;
+    widthInput.value = 640;
+    widthNum.value = 640;
     proportional.checked = true;
     heightInput.disabled = true;
     heightNum.disabled = true;
@@ -564,6 +583,10 @@ resetBtn.addEventListener('click', () => {
     fpsNum.value = DEFAULT_FPS;
 
     bgColor.value = '#ffffff';
+    transparent.checked = false;
+    transparentColor.value = '#ffffff';
+    updatePreviewBackground();
+
     document.querySelector('input[name="fitMode"][value="contain"]').checked = true;
     schedulePreviewRender();
     showToast('Настройки сброшены');
@@ -914,3 +937,20 @@ function showToast(text, duration = 1800) {
 
     toastTimer = setTimeout(() => toast.remove(), duration);
 }
+
+/* ============================================================
+   14. ПЕРЕСЧЁТ ПРЕВЬЮ ПРИ ИЗМЕНЕНИИ ОКНА
+   ============================================================ */
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+        if (state.images.length >= 2) schedulePreviewRender();
+    }, 150);
+});
+
+/* ============================================================
+   15. СТАРТОВЫЕ ЗНАЧЕНИЯ
+   ============================================================ */
+widthInput.value = 640;
+widthNum.value = 640;
