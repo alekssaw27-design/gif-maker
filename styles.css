@@ -1,956 +1,639 @@
-/* ============================================================
-   GIF MAKER — стиль Gifius + встроенный GIF-энкодер
-   Загрузка, drag&drop, Ctrl+V (скриншоты), сортировка кадров.
-   ============================================================ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
 
-// === Настройки по умолчанию ===
-const DEFAULT_FPS = 2;
-
-// === Состояние ===
-const state = {
-    images: [],
-    previews: [],
-    isEncoding: false,
-    previewUrl: null,
-    previewToken: 0,
-    lightboxZoom: 1,
-    dragFromIndex: null,
-};
-
-// === DOM ===
-const dropZone         = document.getElementById('dropZone');
-const fileInput        = document.getElementById('fileInput');
-const chooseBtn        = document.getElementById('chooseBtn');
-const pasteBtn         = document.getElementById('pasteBtn');
-const previewContainer = document.getElementById('previewContainer');
-const frameStrip       = document.getElementById('frameStrip');
-const countInfo        = document.getElementById('countInfo');
-const sizeInfo         = document.getElementById('sizeInfo');
-const widthInput       = document.getElementById('widthInput');
-const widthNum         = document.getElementById('widthNum');
-const heightInput      = document.getElementById('heightInput');
-const heightNum        = document.getElementById('heightNum');
-const proportional     = document.getElementById('proportional');
-const resetBtn         = document.getElementById('resetBtn');
-const fpsInput         = document.getElementById('fpsInput');
-const fpsNum           = document.getElementById('fpsNum');
-const bgColor          = document.getElementById('bgColor');
-const saveBtn          = document.getElementById('saveBtn');
-const clearBtn         = document.getElementById('clearBtn');
-const progressWrap     = document.getElementById('progressWrap');
-const progressFill     = document.getElementById('progressFill');
-const progressText     = document.getElementById('progressText');
-const lightboxBtn      = document.getElementById('lightboxBtn');
-const fsBtn            = document.getElementById('fsBtn');
-const lightbox         = document.getElementById('lightbox');
-const lightboxClose    = document.getElementById('lightboxClose');
-const lightboxImage    = document.getElementById('lightboxImage');
-
-/* ============================================================
-   0. ТЕМА (light/dark) + шахматный фон для прозрачности
-   ============================================================ */
-const themeBtn = document.getElementById('themeBtn');
-const transparent = document.getElementById('transparent');
-const transparentColor = document.getElementById('transparentColor');
-
-function applyTheme(dark) {
-    document.body.classList.toggle('dark', dark);
-    if (themeBtn) {
-        themeBtn.textContent = dark ? '☀️' : '🌙';
-        themeBtn.title = dark ? 'Светлая тема' : 'Тёмная тема';
-    }
+/* === Светлая тема (по умолчанию) === */
+:root {
+    --green: #7cb342;
+    --green-dark: #689f38;
+    --green-light: #e8f5e9;
+    --bg: #f5f7f5;
+    --panel: #ffffff;
+    --border: #e0e4e0;
+    --text: #2e3a2e;
+    --muted: #8a968a;
+    --danger: #e57373;
+    --preview-bg: #fafcfa;
+    --input-bg: #fafcfa;
+    --kbd-bg: #eef1ee;
+    --shadow: rgba(0,0,0,0.15);
 }
 
-const savedTheme = localStorage.getItem('gifmaker-theme');
-applyTheme(savedTheme === 'dark');
-
-themeBtn.addEventListener('click', () => {
-    const isDark = !document.body.classList.contains('dark');
-    applyTheme(isDark);
-    localStorage.setItem('gifmaker-theme', isDark ? 'dark' : 'light');
-});
-
-function updatePreviewBackground() {
-    previewContainer.classList.toggle('checker', transparent.checked);
-}
-transparent.addEventListener('change', updatePreviewBackground);
-updatePreviewBackground();
-
-/* ============================================================
-   1. ВЫБОР ФАЙЛОВ — ТОЛЬКО КНОПКА
-   ============================================================ */
-chooseBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    fileInput.click();
-});
-
-fileInput.addEventListener('change', e => {
-    handleFiles([...e.target.files], 'выбор файлов');
-    e.target.value = '';
-});
-
-/* ============================================================
-   2. DRAG & DROP
-   ============================================================ */
-['dragover', 'dragenter'].forEach(ev =>
-    dropZone.addEventListener(ev, e => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropZone.classList.add('dragover');
-    })
-);
-
-['dragleave', 'dragend'].forEach(ev =>
-    dropZone.addEventListener(ev, e => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!dropZone.contains(e.relatedTarget)) {
-            dropZone.classList.remove('dragover');
-        }
-    })
-);
-
-dropZone.addEventListener('drop', e => {
-    e.preventDefault();
-    e.stopPropagation();
-    dropZone.classList.remove('dragover');
-    const files = collectImageFiles(e.dataTransfer);
-    if (files.length) handleFiles(files, 'перетаскивание');
-});
-
-['dragover', 'drop'].forEach(ev =>
-    window.addEventListener(ev, e => {
-        if (!dropZone.contains(e.target)) e.preventDefault();
-    })
-);
-
-/* ============================================================
-   3. ВСТАВКА ИЗ БУФЕРА (скриншоты)
-   ============================================================ */
-function collectImageFiles(dt) {
-    if (!dt) return [];
-    const out = [];
-
-    if (dt.items) {
-        for (const it of dt.items) {
-            if (it.kind === 'file' && it.type.startsWith('image/')) {
-                const f = it.getAsFile();
-                if (f) out.push(f);
-            }
-        }
-    }
-
-    if (!out.length && dt.files) {
-        for (const f of dt.files) {
-            if (f.type.startsWith('image/')) out.push(f);
-        }
-    }
-
-    return out;
+/* === Тёмная тема === */
+body.dark {
+    --green: #8bc34a;
+    --green-dark: #7cb342;
+    --green-light: rgba(139,195,74,0.15);
+    --bg: #121512;
+    --panel: #1c211c;
+    --border: #2f3a2f;
+    --text: #e2ebe2;
+    --muted: #8fa08f;
+    --danger: #ef5350;
+    --preview-bg: #0e120e;
+    --input-bg: #121512;
+    --kbd-bg: #2a332a;
+    --shadow: rgba(0,0,0,0.5);
 }
 
-document.addEventListener('paste', async e => {
-    let files = collectImageFiles(e.clipboardData);
-
-    if (!files.length && navigator.clipboard && navigator.clipboard.read) {
-        try {
-            const items = await navigator.clipboard.read();
-            for (const item of items) {
-                for (const type of item.types) {
-                    if (type.startsWith('image/')) {
-                        const blob = await item.getType(type);
-                        files.push(new File(
-                            [blob],
-                            `screenshot_${Date.now()}.${(type.split('/')[1] || 'png')}`,
-                            { type }
-                        ));
-                    }
-                }
-            }
-        } catch (err) {
-            console.warn('Clipboard API недоступен:', err);
-        }
-    }
-
-    if (files.length) {
-        e.preventDefault();
-        handleFiles(files, 'вставка из буфера');
-    }
-});
-
-pasteBtn.addEventListener('click', async () => {
-    if (!navigator.clipboard || !navigator.clipboard.read) {
-        showToast('Браузер не умеет читать буфер — используйте Ctrl+V', 3000);
-        return;
-    }
-    try {
-        const items = await navigator.clipboard.read();
-        const files = [];
-        for (const item of items) {
-            for (const type of item.types) {
-                if (type.startsWith('image/')) {
-                    const blob = await item.getType(type);
-                    files.push(new File(
-                        [blob],
-                        `screenshot_${Date.now()}.${(type.split('/')[1] || 'png')}`,
-                        { type }
-                    ));
-                }
-            }
-        }
-        if (files.length) {
-            handleFiles(files, 'вставка из буфера (кнопка)');
-        } else {
-            showToast('В буфере нет изображений', 2500);
-        }
-    } catch (err) {
-        console.warn('Ошибка чтения буфера:', err);
-        showToast('Нет доступа к буферу. Нажмите Ctrl+V на странице', 3000);
-    }
-});
-
-/* ============================================================
-   4. ОБРАБОТКА ФАЙЛОВ
-   ============================================================ */
-async function handleFiles(fileList, sourceLabel = '') {
-    const files = [...fileList].filter(f => f && f.type.startsWith('image/'));
-    if (!files.length) {
-        alert('Изображения не найдены.');
-        return;
-    }
-
-    const loaded = [];
-    for (const file of files) {
-        try {
-            const img = await loadImage(file);
-            const preview = makePreviewDataURL(img);
-            loaded.push({ img, preview });
-        } catch (err) {
-            console.warn('Не удалось загрузить:', file.name, err);
-        }
-    }
-    if (!loaded.length) {
-        alert('Не удалось декодировать изображения.');
-        return;
-    }
-
-    state.images.push(...loaded.map(l => l.img));
-    state.previews.push(...loaded.map(l => l.preview));
-
-    if (proportional.checked && state.images.length === loaded.length) {
-        autoHeightFromFirst();
-    }
-
-    renderUI();
-
-    if (sourceLabel) showToast(`Добавлено ${loaded.length} кадр(ов) · ${sourceLabel}`);
-    if (state.images.length < 2) showToast('Добавьте ещё одно изображение', 2500);
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    transition: background .25s, color .25s;
 }
 
-function loadImage(file) {
-    return new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-            URL.revokeObjectURL(url);
-            resolve(img);
-        };
-        img.onerror = () => {
-            URL.revokeObjectURL(url);
-            reject(new Error('decode'));
-        };
-        img.src = url;
-    });
+.hidden { display: none !important; }
+
+/* === Верхняя панель === */
+.topbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+.topbar-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.logo {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 1.4rem;
+    font-weight: 800;
+}
+.logo-icon {
+    background: var(--green);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 1.1rem;
+    letter-spacing: 1px;
+}
+.logo-text { color: var(--green-dark); }
+.topbar-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
-function makePreviewDataURL(img) {
-    const size = 72;
-    const r = img.width / img.height;
-    const w = r >= 1 ? size : Math.round(size * r);
-    const h = r >= 1 ? Math.round(size / r) : size;
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    c.getContext('2d').drawImage(img, 0, 0, w, h);
-    return c.toDataURL('image/png');
+/* === Кнопки === */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: none;
+    font-size: .92rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+    font-family: inherit;
+    background: transparent;
+    color: var(--text);
+}
+.btn-green { background: var(--green); color: #fff; }
+.btn-green:hover:not(:disabled) { background: var(--green-dark); }
+.btn-green:disabled { opacity: .5; cursor: not-allowed; }
+
+.btn-outline {
+    background: transparent;
+    color: var(--green-dark);
+    border: 2px solid var(--green);
+}
+.btn-outline:hover:not(:disabled) { background: var(--green-light); }
+body.dark .btn-outline { color: var(--green); }
+
+.btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+}
+.btn-ghost:hover {
+    color: var(--danger);
+    border-color: var(--danger);
 }
 
-/* ============================================================
-   5. АВТО-ВЫСОТА ПО ПРОПОРЦИЯМ ПЕРВОГО ИЗОБРАЖЕНИЯ
-   ============================================================ */
-function autoHeightFromFirst() {
-    if (!state.images.length) return;
-    const first = state.images[0];
-    const w = parseInt(widthInput.value, 10);
-    const h = Math.max(64, Math.round(w * (first.height / first.width)));
-    heightInput.value = h;
-    heightNum.value = h;
+.btn-small { padding: 6px 12px; font-size: .82rem; }
+.btn-block { width: 100%; margin-top: 8px; }
+
+.btn-icon {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 1.1rem;
+    border-radius: 8px;
+}
+.btn-icon:hover { background: var(--green-light); }
+.btn-icon.active {
+    background: var(--green);
+    color: #fff;
+    border-color: var(--green);
 }
 
-/* ============================================================
-   6. UI
-   ============================================================ */
-function renderUI() {
-    const n = state.images.length;
-
-    countInfo.textContent = `Кадров: ${n}`;
-    saveBtn.disabled = n < 2;
-    lightboxBtn.disabled = n < 2;
-    fsBtn.disabled = n < 2;
-
-    renderFrameStrip();
-    schedulePreviewRender();
+kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    font-size: .75rem;
+    font-family: monospace;
+    background: var(--kbd-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
 }
 
-function renderFrameStrip() {
-    frameStrip.innerHTML = '';
-    state.previews.forEach((url, idx) => {
-        const thumb = document.createElement('div');
-        thumb.className = 'frame-thumb';
-        thumb.draggable = true;
-        thumb.dataset.index = idx;
-        thumb.title = `Кадр ${idx + 1} — перетащите, чтобы изменить порядок`;
-
-        const img = document.createElement('img');
-        img.src = url;
-        img.draggable = false;
-        thumb.appendChild(img);
-
-        const idxBadge = document.createElement('span');
-        idxBadge.className = 'frame-index';
-        idxBadge.textContent = idx + 1;
-        thumb.appendChild(idxBadge);
-
-        const rm = document.createElement('button');
-        rm.className = 'remove-btn';
-        rm.textContent = '✕';
-        rm.title = 'Удалить';
-        rm.addEventListener('click', e => {
-            e.stopPropagation();
-            removeFrame(idx);
-        });
-        thumb.appendChild(rm);
-
-        thumb.addEventListener('dragstart', e => {
-            state.dragFromIndex = idx;
-            thumb.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', String(idx));
-        });
-
-        thumb.addEventListener('dragend', () => {
-            thumb.classList.remove('dragging');
-            state.dragFromIndex = null;
-            document.querySelectorAll('.frame-thumb')
-                .forEach(t => t.classList.remove('drag-over'));
-        });
-
-        thumb.addEventListener('dragover', e => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            thumb.classList.add('drag-over');
-        });
-
-        thumb.addEventListener('dragleave', () => {
-            thumb.classList.remove('drag-over');
-        });
-
-        thumb.addEventListener('drop', e => {
-            e.preventDefault();
-            thumb.classList.remove('drag-over');
-            if (state.dragFromIndex === null) return;
-            const toIndex = idx;
-            const from = state.dragFromIndex;
-            if (from === toIndex) return;
-
-            const [movedImg] = state.images.splice(from, 1);
-            const [movedPrev] = state.previews.splice(from, 1);
-            state.images.splice(toIndex, 0, movedImg);
-            state.previews.splice(toIndex, 0, movedPrev);
-            renderUI();
-        });
-
-        frameStrip.appendChild(thumb);
-    });
+/* === Рабочая область === */
+.workspace {
+    flex: 1;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 20px;
+    align-items: start;
+}
+@media (max-width: 960px) {
+    .workspace { grid-template-columns: 1fr; }
 }
 
-function removeFrame(idx) {
-    state.images.splice(idx, 1);
-    state.previews.splice(idx, 1);
-    renderUI();
+/* === Область превью === */
+.preview-area {
+    background: var(--panel);
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    position: relative;
+    transition: border-color .2s, background .2s;
+    min-height: 540px;
+    display: flex;
+    flex-direction: column;
+}
+.preview-area.dragover {
+    border-color: var(--green);
+    background: var(--green-light);
 }
 
-clearBtn.addEventListener('click', () => {
-    if (!confirm('Удалить все кадры?')) return;
-    state.images = [];
-    state.previews = [];
-    frameStrip.innerHTML = '';
-    if (state.previewUrl) {
-        URL.revokeObjectURL(state.previewUrl);
-        state.previewUrl = null;
-    }
-    previewContainer.innerHTML = `
-        <div class="preview-placeholder">
-            <div class="ph-icon">🖼</div>
-            <p>Перетащите картинки сюда или нажмите «Загрузить картинки»</p>
-            <p class="ph-hint">
-                Вставка скриншота: <kbd>Ctrl</kbd>+<kbd>V</kbd> · можно копировать картинку из браузера и вставлять
-            </p>
-        </div>`;
-    renderUI();
-});
-
-/* ============================================================
-   7. ПРЕДПРОСМОТР
-   ============================================================ */
-let previewTimer = null;
-
-function schedulePreviewRender() {
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(renderGifPreview, 300);
+.preview-container {
+    flex: 1;
+    background: var(--preview-bg);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 460px;
+    height: 70vh;
+    max-height: 800px;
+    overflow: hidden;
+    padding: 8px;
+    position: relative;
 }
 
-async function renderGifPreview() {
-    if (state.images.length < 2) {
-        previewContainer.innerHTML = `
-            <div class="preview-placeholder">
-                <div class="ph-icon">🖼</div>
-                <p>Перетащите картинки сюда или нажмите «Загрузить картинки»</p>
-                <p class="ph-hint">
-                    Вставка скриншота: <kbd>Ctrl</kbd>+<kbd>V</kbd> · можно копировать картинку из браузера и вставлять
-                </p>
-            </div>`;
-        sizeInfo.textContent = '—';
-        return;
-    }
-
-    const token = ++state.previewToken;
-    previewContainer.innerHTML = '<div class="preview-spinner">Генерация предпросмотра…</div>';
-
-    try {
-        const first = state.images[0];
-
-        const targetW = parseInt(widthInput.value, 10);
-        const targetH = proportional.checked
-            ? Math.round(targetW * (first.height / first.width))
-            : parseInt(heightInput.value, 10);
-
-        // Реальный размер поля
-        const box = previewContainer.getBoundingClientRect();
-        const boxW = Math.max(1, Math.floor(box.width - 16));
-        const boxH = Math.max(1, Math.floor(box.height - 16));
-
-        // Ограничиваем только то, что НЕ влезает в поле.
-        // Всё, что меньше — оставляем как есть (маленькие GIF видны маленькими).
-        const fit = Math.min(1, boxW / targetW, boxH / targetH);
-        const dispW = Math.max(1, Math.round(targetW * fit));
-        const dispH = Math.max(1, Math.round(targetH * fit));
-
-        const mode = document.querySelector('input[name="fitMode"]:checked').value;
-        const fps = parseInt(fpsInput.value, 10);
-        const delay = Math.max(2, Math.round(100 / fps));
-
-        // Кодируем превью в размере, пригодном для показа
-        // (не меньше 64, но и не больше дисплейного)
-        const encW = Math.max(64, dispW);
-        const encH = Math.max(64, dispH);
-
-        const blob = await encodeGifBlob(
-            state.images, encW, encH, mode, bgColor.value, delay
-        );
-
-        if (token !== state.previewToken) return;
-
-        if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
-        state.previewUrl = URL.createObjectURL(blob);
-
-        previewContainer.innerHTML = '';
-        const im = document.createElement('img');
-        im.src = state.previewUrl;
-        im.alt = 'GIF preview';
-        // Ключевое: размер отображения = дисплейному размеру
-        im.style.width = dispW + 'px';
-        im.style.height = dispH + 'px';
-        previewContainer.appendChild(im);
-
-        sizeInfo.textContent = `${targetW}×${targetH}`;
-
-        if (!lightbox.classList.contains('hidden')) refreshLightboxImage();
-    } catch (err) {
-        console.error('Ошибка предпросмотра:', err);
-        if (token !== state.previewToken) return;
-        previewContainer.innerHTML = `<div class="preview-placeholder">Ошибка: ${err.message}</div>`;
-    }
+/* Шахматный фон для отображения прозрачности */
+.preview-container.checker {
+    background-color: #fff;
+    background-image:
+        linear-gradient(45deg, #ccc 25%, transparent 25%),
+        linear-gradient(-45deg, #ccc 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #ccc 75%),
+        linear-gradient(-45deg, transparent 75%, #ccc 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+body.dark .preview-container.checker {
+    background-color: #2a2a2a;
+    background-image:
+        linear-gradient(45deg, #444 25%, transparent 25%),
+        linear-gradient(-45deg, #444 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #444 75%),
+        linear-gradient(-45deg, transparent 75%, #444 75%);
 }
 
-/* ============================================================
-   8. ОТРИСОВКА КАДРА
-   ============================================================ */
-function drawFrame(ctx, img, W, H, mode, bg) {
-    if (mode === 'none') {
-        ctx.drawImage(img, 0, 0);
-        return;
-    }
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    const ir = img.width / img.height;
-    const tr = W / H;
-    let dw, dh;
-
-    if (mode === 'cover') {
-        if (ir > tr) { dh = H; dw = dh * ir; }
-        else { dw = W; dh = dw / ir; }
-    } else {
-        if (ir > tr) { dw = W; dh = dw / ir; }
-        else { dh = H; dw = dh * ir; }
-    }
-
-    const dx = (W - dw) / 2;
-    const dy = (H - dh) / 2;
-    ctx.drawImage(img, dx, dy, dw, dh);
+/* GIF/картинка в обычном превью — максимально вписывается в поле */
+.preview-container img,
+.preview-container canvas {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
 }
 
-/* ============================================================
-   9. НАСТРОЙКИ
-   ============================================================ */
-widthInput.addEventListener('input', () => {
-    widthNum.value = widthInput.value;
-    if (proportional.checked) autoHeightFromFirst();
-    schedulePreviewRender();
-});
-
-widthNum.addEventListener('change', () => {
-    let v = parseInt(widthNum.value, 10);
-    if (isNaN(v)) v = 640;
-    v = Math.max(64, Math.min(1280, v));
-    widthInput.value = v;
-    widthNum.value = v;
-    if (proportional.checked) autoHeightFromFirst();
-    schedulePreviewRender();
-});
-
-heightInput.addEventListener('input', () => {
-    heightNum.value = heightInput.value;
-    schedulePreviewRender();
-});
-
-heightNum.addEventListener('change', () => {
-    let v = parseInt(heightNum.value, 10);
-    if (isNaN(v)) v = 360;
-    v = Math.max(64, Math.min(1280, v));
-    heightInput.value = v;
-    heightNum.value = v;
-    schedulePreviewRender();
-});
-
-proportional.addEventListener('change', () => {
-    heightInput.disabled = proportional.checked;
-    heightNum.disabled = proportional.checked;
-    if (proportional.checked) autoHeightFromFirst();
-    schedulePreviewRender();
-});
-
-fpsInput.addEventListener('input', () => {
-    fpsNum.value = fpsInput.value;
-    schedulePreviewRender();
-});
-
-fpsNum.addEventListener('change', () => {
-    let v = parseInt(fpsNum.value, 10);
-    if (isNaN(v)) v = DEFAULT_FPS;
-    v = Math.max(1, Math.min(60, v));
-    fpsInput.value = v;
-    fpsNum.value = v;
-    schedulePreviewRender();
-});
-
-bgColor.addEventListener('input', schedulePreviewRender);
-
-document.querySelectorAll('input[name="fitMode"]').forEach(r =>
-    r.addEventListener('change', schedulePreviewRender)
-);
-
-resetBtn.addEventListener('click', () => {
-    widthInput.value = 640;
-    widthNum.value = 640;
-    proportional.checked = true;
-    heightInput.disabled = true;
-    heightNum.disabled = true;
-    autoHeightFromFirst();
-
-    fpsInput.value = DEFAULT_FPS;
-    fpsNum.value = DEFAULT_FPS;
-
-    bgColor.value = '#ffffff';
-    transparent.checked = false;
-    transparentColor.value = '#ffffff';
-    updatePreviewBackground();
-
-    document.querySelector('input[name="fitMode"][value="contain"]').checked = true;
-    schedulePreviewRender();
-    showToast('Настройки сброшены');
-});
-
-/* ============================================================
-   10. СОХРАНЕНИЕ ФИНАЛЬНОГО GIF
-   ============================================================ */
-saveBtn.addEventListener('click', encodeFinal);
-
-async function encodeFinal() {
-    if (state.isEncoding || state.images.length < 2) return;
-    state.isEncoding = true;
-    saveBtn.disabled = true;
-    progressWrap.classList.remove('hidden');
-    progressFill.style.width = '0%';
-    progressText.textContent = 'Кодирование… 0%';
-
-    try {
-        const targetW = parseInt(widthInput.value, 10);
-        const first = state.images[0];
-        const targetH = proportional.checked
-            ? Math.round(targetW * (first.height / first.width))
-            : parseInt(heightInput.value, 10);
-        const mode = document.querySelector('input[name="fitMode"]:checked').value;
-        const fps = parseInt(fpsInput.value, 10);
-        const delay = Math.max(2, Math.round(100 / fps));
-
-        const blob = await encodeGifBlob(
-            state.images, targetW, targetH, mode, bgColor.value, delay,
-            pct => {
-                progressFill.style.width = pct + '%';
-                progressText.textContent = `Кодирование… ${pct}%`;
-            }
-        );
-
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `animation_${Date.now()}.gif`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-
-        progressFill.style.width = '100%';
-        progressText.textContent = 'Готово! Файл сохранён.';
-        showToast('GIF сохранён 📥');
-    } catch (err) {
-        console.error(err);
-        alert('Ошибка создания GIF: ' + err.message);
-        progressWrap.classList.add('hidden');
-    } finally {
-        state.isEncoding = false;
-        saveBtn.disabled = false;
-    }
+/* Полноэкранный режим (кнопка 🖥) */
+.preview-container.fullscreen-mode {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-height: none;
+    min-height: 0;
+    background: #000;
+    padding: 0;
+    border-radius: 0;
+    z-index: 1500;
+    background-image: none !important;
+    background-color: #000 !important;
+}
+.preview-container.fullscreen-mode img,
+.preview-container.fullscreen-mode canvas {
+    width: 100vw;
+    height: 100vh;
+    object-fit: contain;
+    display: block;
+}
+.preview-container.fullscreen-mode ~ .preview-toolbar,
+.preview-container.fullscreen-mode ~ .progress-wrap {
+    display: none;
 }
 
-/* ============================================================
-   11. ЛАЙТБОКС И FULLSCREEN
-   ============================================================ */
-function openLightbox() {
-    if (!state.previewUrl) {
-        showToast('Сначала загрузите 2+ изображения', 2000);
-        return;
-    }
-    state.lightboxZoom = 1;
-    lightbox.classList.remove('hidden');
-    lightbox.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
-    refreshLightboxImage();
+.preview-placeholder {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 20px;
+}
+.ph-icon { font-size: 3rem; margin-bottom: 12px; }
+.preview-placeholder p { margin-bottom: 8px; font-size: 1rem; }
+.ph-hint { font-size: .85rem; }
+
+.preview-toolbar {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    display: flex;
+    gap: 6px;
 }
 
-function closeLightbox() {
-    lightbox.classList.add('hidden');
-    lightbox.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
+/* Спиннер */
+.preview-spinner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: .9rem;
+}
+.preview-spinner::before {
+    content: "";
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Прогресс */
+.progress-wrap { margin-top: 12px; }
+.progress-bar {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 6px;
+}
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--green);
+    transition: width .15s;
+}
+#progressText { font-size: .82rem; color: var(--muted); }
+
+/* === Панель настроек === */
+.settings {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+}
+.settings-title {
+    font-size: 1rem;
+    margin-bottom: 16px;
+    color: var(--text);
+    font-weight: 700;
 }
 
-function refreshLightboxImage() {
-    lightboxImage.innerHTML = '';
-    if (!state.previewUrl) return;
-    const im = document.createElement('img');
-    im.src = state.previewUrl;
-    im.alt = 'GIF preview fullscreen';
-    im.style.transform = `scale(${state.lightboxZoom})`;
-    lightboxImage.appendChild(im);
+.setting-row {
+    display: grid;
+    grid-template-columns: 90px 1fr 64px;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 14px;
+}
+.setting-row label {
+    font-size: .85rem;
+    color: var(--muted);
+}
+.setting-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--green);
+    cursor: pointer;
 }
 
-lightboxBtn.addEventListener('click', openLightbox);
-lightboxClose.addEventListener('click', closeLightbox);
+.num-input {
+    width: 100%;
+    padding: 5px 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: .85rem;
+    text-align: center;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--input-bg);
+}
+.num-input:disabled { opacity: .5; }
 
-lightbox.addEventListener('click', e => {
-    if (e.target === lightbox || e.target === lightboxImage) closeLightbox();
-});
-
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !lightbox.classList.contains('hidden')) {
-        closeLightbox();
-    }
-});
-
-lightboxImage.addEventListener('wheel', e => {
-    if (lightbox.classList.contains('hidden')) return;
-    e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.15 : -0.15;
-    state.lightboxZoom = Math.min(5, Math.max(0.3, state.lightboxZoom + delta));
-    const im = lightboxImage.querySelector('img');
-    if (im) im.style.transform = `scale(${state.lightboxZoom})`;
-}, { passive: false });
-
-fsBtn.addEventListener('click', async () => {
-    const el = previewContainer;
-    if (!document.fullscreenElement) {
-        try {
-            await el.requestFullscreen();
-            el.classList.add('fullscreen-mode');
-        } catch (err) {
-            console.warn('Fullscreen API недоступен:', err);
-            showToast('Браузер не разрешил полноэкранный режим', 2000);
-        }
-    } else {
-        document.exitFullscreen();
-    }
-});
-
-document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement) {
-        previewContainer.classList.remove('fullscreen-mode');
-        fsBtn.textContent = '🖥';
-    }
-});
-
-/* ============================================================
-   12. ВСТРОЕННЫЙ GIF-ЭНКОДЕР
-   ============================================================ */
-function pushBytes(target, source) {
-    for (let i = 0; i < source.length; i++) {
-        target.push(source[i]);
-    }
+.checkbox-row {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+}
+.checkbox-label,
+.radio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: .88rem;
+    color: var(--text);
+}
+.checkbox-label input,
+.radio input {
+    accent-color: var(--green);
+    cursor: pointer;
 }
 
-function buildPalette(pixelData, maxColors = 256) {
-    const colorCount = new Map();
-    for (let i = 0; i < pixelData.length; i += 4) {
-        const key = (pixelData[i] >> 3 << 10) |
-                    (pixelData[i + 1] >> 3 << 5) |
-                    (pixelData[i + 2] >> 3);
-        colorCount.set(key, (colorCount.get(key) || 0) + 1);
-    }
-    const sorted = [...colorCount.entries()].sort((a, b) => b[1] - a[1]);
-    const palette = [];
-    const usedKeys = new Set();
-    for (const [key] of sorted) {
-        if (palette.length >= maxColors) break;
-        if (usedKeys.has(key)) continue;
-        usedKeys.add(key);
-        const r = ((key >> 10) & 0x1f) << 3;
-        const g = ((key >> 5) & 0x1f) << 3;
-        const b = (key & 0x1f) << 3;
-        palette.push([r, g, b]);
-    }
-    return palette;
+.setting-group { margin-bottom: 14px; }
+.setting-group > label {
+    display: block;
+    font-size: .85rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+.radio-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
-function buildColorMapper(palette) {
-    const cache = new Map();
-    return (r, g, b) => {
-        const k = (r >> 3 << 10) | (g >> 3 << 5) | (b >> 3);
-        if (cache.has(k)) return cache.get(k);
-        let best = 0, bestDist = Infinity;
-        for (let i = 0; i < palette.length; i++) {
-            const dr = palette[i][0] - r;
-            const dg = palette[i][1] - g;
-            const db = palette[i][2] - b;
-            const d = dr * dr + dg * dg + db * db;
-            if (d < bestDist) { bestDist = d; best = i; }
-        }
-        cache.set(k, best);
-        return best;
-    };
+.setting-row input[type="color"],
+.checkbox-row input[type="color"] {
+    width: 40px;
+    height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+    padding: 0;
 }
 
-function lzwEncode(indices, minCodeSize) {
-    const clearCode = 1 << minCodeSize;
-    const eoiCode = clearCode + 1;
-    let codeSize = minCodeSize + 1;
-    let nextCode = eoiCode + 1;
-    const dict = new Map();
-
-    function resetDict() {
-        dict.clear();
-        for (let i = 0; i < clearCode; i++) {
-            dict.set(String.fromCharCode(i), i);
-        }
-        codeSize = minCodeSize + 1;
-        nextCode = eoiCode + 1;
-    }
-
-    const out = [];
-    let bitBuf = 0, bitCount = 0;
-    function writeCode(code, size) {
-        bitBuf |= code << bitCount;
-        bitCount += size;
-        while (bitCount >= 8) {
-            out.push(bitBuf & 0xff);
-            bitBuf >>= 8;
-            bitCount -= 8;
-        }
-    }
-
-    resetDict();
-    writeCode(clearCode, codeSize);
-
-    let prefix = '';
-    for (let i = 0; i < indices.length; i++) {
-        const ch = String.fromCharCode(indices[i]);
-        const combined = prefix + ch;
-        if (dict.has(combined)) {
-            prefix = combined;
-        } else {
-            writeCode(dict.get(prefix), codeSize);
-            if (nextCode < 4096) {
-                dict.set(combined, nextCode++);
-                if (nextCode > (1 << codeSize) && codeSize < 12) codeSize++;
-            } else {
-                writeCode(clearCode, codeSize);
-                resetDict();
-                writeCode(clearCode, codeSize);
-            }
-            prefix = ch;
-        }
-    }
-    if (prefix !== '') writeCode(dict.get(prefix), codeSize);
-    writeCode(eoiCode, codeSize);
-    if (bitCount > 0) out.push(bitBuf & 0xff);
-
-    const result = [minCodeSize];
-    for (let i = 0; i < out.length; i += 255) {
-        const chunkLen = Math.min(255, out.length - i);
-        result.push(chunkLen);
-        for (let j = 0; j < chunkLen; j++) {
-            result.push(out[i + j]);
-        }
-    }
-    result.push(0);
-    return result;
+.info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: .8rem;
+    color: var(--muted);
+    padding-top: 12px;
+    margin-top: 8px;
+    border-top: 1px solid var(--border);
 }
 
-function buildGif(frames, width, height, globalPalette, delayCs) {
-    const bytes = [];
-    const push = (...b) => { for (const v of b) bytes.push(v & 0xff); };
-    const pushStr = s => {
-        for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i));
-    };
-    const push16 = n => {
-        bytes.push(n & 0xff, (n >> 8) & 0xff);
-    };
+/* === Нижняя панель кадров === */
+.timeline-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 0;
+}
+.timeline-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+.timeline-label {
+    font-size: .85rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+.timeline-hint { font-weight: 400; }
 
-    pushStr('GIF89a');
-    push16(width);
-    push16(height);
-
-    const palBits = Math.max(1, Math.ceil(Math.log2(globalPalette.length))) - 1;
-    const flags = 0x80 | (palBits << 4) | palBits;
-    push(flags, 0, 0);
-
-    const gctSize = 1 << (palBits + 1);
-    for (let i = 0; i < gctSize; i++) {
-        const c = globalPalette[i] || [0, 0, 0];
-        push(c[0], c[1], c[2]);
-    }
-
-    push(0x21, 0xff, 0x0b);
-    pushStr('NETSCAPE2.0');
-    push(0x03, 0x01, 0x00, 0x00, 0x00);
-
-    for (const frame of frames) {
-        push(0x21, 0xf9, 0x04, 0x00);
-        push16(frame.delayCs);
-        push(0x00, 0x00);
-
-        push(0x2c);
-        push16(0);
-        push16(0);
-        push16(width);
-        push16(height);
-        push(0x00);
-
-        pushBytes(bytes, frame.lzwBytes);
-    }
-
-    push(0x3b);
-    return new Uint8Array(bytes);
+.frame-strip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 6px 2px;
+    min-height: 84px;
+    align-items: center;
+}
+.frame-strip:empty::before {
+    content: "Здесь появятся миниатюры кадров";
+    color: var(--muted);
+    font-size: .85rem;
+    margin: 0 auto;
 }
 
-async function encodeGifBlob(images, width, height, mode, bg, delayCs, onProgress) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    const framePixels = [];
-    for (let i = 0; i < images.length; i++) {
-        drawFrame(ctx, images[i], width, height, mode, bg);
-        const data = ctx.getImageData(0, 0, width, height).data;
-        framePixels.push(data);
-        if (onProgress) onProgress(Math.round((i + 1) / images.length * 30));
-    }
-
-    const palette = buildPalette(framePixels[0], 255);
-    if (palette.length < 256) palette.push([255, 255, 255]);
-    while (palette.length < 2) palette.push([0, 0, 0]);
-
-    const mapper = buildColorMapper(palette);
-    const minCodeSize = Math.max(2, Math.ceil(Math.log2(palette.length)));
-
-    const frames = [];
-    for (let f = 0; f < framePixels.length; f++) {
-        const px = framePixels[f];
-        const indices = new Uint8Array(width * height);
-        for (let p = 0, i = 0; p < indices.length; p++, i += 4) {
-            indices[p] = mapper(px[i], px[i + 1], px[i + 2]);
-        }
-        const lzwBytes = lzwEncode(indices, minCodeSize);
-        frames.push({ lzwBytes, delayCs });
-        if (onProgress) onProgress(30 + Math.round((f + 1) / framePixels.length * 70));
-    }
-
-    const gifBytes = buildGif(frames, width, height, palette, delayCs);
-    return new Blob([gifBytes], { type: 'image/gif' });
+.frame-thumb {
+    position: relative;
+    flex: 0 0 auto;
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    cursor: grab;
+    transition: border-color .15s, transform .15s, box-shadow .15s;
+    user-select: none;
+}
+.frame-thumb:hover {
+    border-color: var(--green);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(124, 179, 66, 0.25);
+}
+.frame-thumb.dragging {
+    opacity: .4;
+    cursor: grabbing;
+}
+.frame-thumb.drag-over {
+    border-color: var(--green);
+    transform: scale(1.08);
+}
+.frame-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
 }
 
-/* ============================================================
-   13. ТОСТЫ
-   ============================================================ */
-let toastTimer = null;
+.frame-thumb .remove-btn {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(229, 115, 115, 0.95);
+    color: #fff;
+    border: none;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity .15s;
+    z-index: 2;
+}
+.frame-thumb:hover .remove-btn { opacity: 1; }
 
-function showToast(text, duration = 1800) {
-    const existing = document.querySelector('.paste-indicator');
-    if (existing) existing.remove();
-    if (toastTimer) clearTimeout(toastTimer);
-
-    const toast = document.createElement('div');
-    toast.className = 'paste-indicator';
-    toast.textContent = text;
-    document.body.appendChild(toast);
-
-    toastTimer = setTimeout(() => toast.remove(), duration);
+.frame-thumb .frame-index {
+    position: absolute;
+    bottom: 2px;
+    left: 2px;
+    font-size: 10px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    padding: 1px 5px;
+    border-radius: 4px;
 }
 
-/* ============================================================
-   14. ПЕРЕСЧЁТ ПРЕВЬЮ ПРИ ИЗМЕНЕНИИ ОКНА
-   ============================================================ */
-let resizeTimer = null;
-window.addEventListener('resize', () => {
-    if (resizeTimer) clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-        if (state.images.length >= 2) schedulePreviewRender();
-    }, 150);
-});
+/* === Футер === */
+.footer {
+    text-align: center;
+    padding: 16px;
+    color: var(--muted);
+    font-size: .82rem;
+}
 
-/* ============================================================
-   15. СТАРТОВЫЕ ЗНАЧЕНИЯ
-   ============================================================ */
-widthInput.value = 640;
-widthNum.value = 640;
+/* === Лайтбокс (кнопка ⛶) === */
+.lightbox {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn .2s;
+}
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+.lightbox-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    font-size: 1.2rem;
+    cursor: pointer;
+    z-index: 10;
+}
+.lightbox-close:hover { background: rgba(255, 255, 255, 0.22); }
+
+.lightbox-content {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+}
+.lightbox-image {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.lightbox-image img {
+    width: 100vw;
+    height: 100vh;
+    object-fit: contain;
+    display: block;
+    transition: transform .15s;
+    transform-origin: center center;
+}
+.lightbox-hint {
+    display: none;
+}
+
+/* === Тост === */
+.paste-indicator {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--green);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px var(--shadow);
+    z-index: 3000;
+    animation: slideUp .3s ease;
+}
+@keyframes slideUp {
+    from { opacity: 0; transform: translate(-50%, 20px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* === Тёмная тема — точечные правки === */
+body.dark .logo-text { color: var(--green); }
+body.dark .lightbox { background: #000; }
+/* === Футер: версия ПО === */
+.footer-version {
+    margin-top: 6px;
+    font-size: .78rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.version-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--green-light);
+    color: var(--green-dark);
+    font-weight: 700;
+    font-size: .74rem;
+    letter-spacing: .3px;
+    cursor: default;
+}
+
+body.dark .version-badge {
+    background: rgba(139, 195, 74, 0.18);
+    color: var(--green);
+}
+
+.version-sep {
+    opacity: .5;
+}
