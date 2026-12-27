@@ -3,6 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Favicon: встроенная SVG-иконка (не требует отдельного файла) -->
+    <link rel="icon" type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%237cb342'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3EGIF%3C/text%3E%3C/svg%3E">
+      <!-- Светлая тема -->
+    <link rel="icon" type="image/svg+xml"
+      media="(prefers-color-scheme: light)"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%237cb342'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3EGIF%3C/text%3E%3C/svg%3E">
+
+      <!-- Тёмная тема -->
+    <link rel="icon" type="image/svg+xml"
+      media="(prefers-color-scheme: dark)"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%238bc34a'/%3E%3Ctext x='32' y='42' font-family='Arial,Helvetica,sans-serif' font-size='28' font-weight='bold' fill='%230f172a' text-anchor='middle'%3EGIF%3C/text%3E%3C/svg%3E">
     <title>Создать GIF онлайн — конструктор анимации</title>
     <link rel="stylesheet" href="styles.css">
 </head>
@@ -65,8 +77,8 @@
 
             <div class="setting-row">
                 <label for="widthInput">Ширина</label>
-                <input type="range" id="widthInput" min="64" max="1280" step="16" value="480">
-                <input type="number" id="widthNum" min="64" max="1280" value="480" class="num-input">
+                 <input type="range" id="widthInput" min="64" max="1280" step="16" value="640">
+                 <input type="number" id="widthNum" min="64" max="1280" value="640" class="num-input">
             </div>
 
             <div class="setting-row">
@@ -140,7 +152,9 @@
     </section>
 
     <footer class="footer">
-        <p>Всё работает в браузере — файлы никуда не отправляются.</p>
+    <p>Всё работает в браузере — файлы никуда не отправляются.</p>
+    <p class="footer-version">
+        <span class="version-badge">Версия 1.1</span>
     </footer>
 
     <!-- Лайтбокс -->
